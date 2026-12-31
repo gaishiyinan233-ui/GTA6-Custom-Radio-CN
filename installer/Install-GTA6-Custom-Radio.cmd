@@ -42,10 +42,10 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 } catch { }
 
-$MOD_REPO      = 'kunaiss/GTA-6-Custom-Radio-Station'
+$MOD_REPO      = 'gaishiyinan233-ui/GTA6-Custom-Radio-CN'
 $MOD_ASSET     = 'GTA6-Custom-Radio.zip'
-$MOD_PAGE      = 'https://github.com/kunaiss/GTA-6-Custom-Radio-Station'
-$MOD_ISSUES    = 'https://github.com/kunaiss/GTA-6-Custom-Radio-Station/issues'
+$MOD_PAGE      = 'https://github.com/gaishiyinan233-ui/GTA6-Custom-Radio-CN'
+$MOD_ISSUES    = 'https://github.com/gaishiyinan233-ui/GTA6-Custom-Radio-CN/issues'
 $VISE_REPO     = 'letilav0/VISE'
 $VISE_ASSET_RE = '^VISE-Runner-Bundle-.*-windows-x64\.zip$'
 $DATA_NAME     = 'gta6-custom-radio'               # the mod's folder in plugins\
@@ -53,8 +53,8 @@ $VERSION_FILE  = '.installed-version'              # written into the mod's fold
 
 # Runner executables (VISE's list, plus vodka and SHADDER, issue #61).
 $RUNNER_EXES = @('larp.exe', 'larpslop.exe', 'vesper.exe', 'victory.exe', 'foxhound.exe', 'darner.exe',
-                 'oceandrive.exe', 'vodka.exe', 'shadder-v4-engine.exe')
-$LARP_EXES   = @('larp.exe', 'larpslop.exe', 'vodka.exe', 'shadder-v4-engine.exe')   # Larp-based, native mouse and keyboard
+                 'oceandrive.exe', 'vodka.exe', 'tequila.exe', 'shadder-v4-engine.exe')
+$LARP_EXES   = @('larp.exe', 'larpslop.exe', 'vodka.exe', 'tequila.exe', 'shadder-v4-engine.exe')   # Larp-based, native mouse and keyboard
 # SHADDER (Larp-dilih based) keeps its runner in engine-v4\shadder-v4-engine.exe; later versions may renumber it.
 $RUNNER_EXE_PATTERNS = @('shadder*engine*.exe')
 
@@ -695,7 +695,7 @@ function Copy-ModFiles([string]$src, [string]$dir, [string]$profilePath) {
         $old = Join-Path $data $f
         if (Test-Path -LiteralPath $old -PathType Leaf) { Remove-Item -LiteralPath $old -Force }
     }
-    foreach ($f in @('README.txt', 'LICENSE.txt', 'LICENSE-NativeUI.txt', 'LICENSE-MinHook.txt', 'SOURCE.txt')) {
+    foreach ($f in @('README.txt', 'README_CN.txt', 'LICENSE.txt', 'LICENSE-NativeUI.txt', 'LICENSE-MinHook.txt', 'SOURCE.txt')) {
         $s = Join-Path $src $f
         if (Test-Path -LiteralPath $s -PathType Leaf) { Copy-Item -LiteralPath $s -Destination (Join-Path $data $f) -Force }
     }

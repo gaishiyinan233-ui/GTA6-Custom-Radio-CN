@@ -463,7 +463,7 @@ int main(int argc, char **argv) {
     T(field("radio_clock")->label=="Radio Clock" && field("radio_clock")->def=="1");
     T(field("pause_when_unfocused")->label=="Pause when unfocused" && field("pause_when_unfocused")->def=="0");
     T(values(cfg).at("radio_clock")=="1" && values(cfg).at("pause_when_unfocused")=="0");
-    T(keys.size() == 139 && !keys.count("pad_scrub_hold"));
+    T(keys.size() == 148 && !keys.count("pad_scrub_hold"));
     T(keys.count("key_add_youtube") == 0 && keys.count("pad_add_youtube") == 0);
     T(field("now_playing") && field("now_playing")->def == "1" && valid(*field("now_playing"), "2"));
     T(field("now_playing_x")->tier == Tier::ini && field("now_playing_y")->tier == Tier::ini);
@@ -478,10 +478,13 @@ int main(int argc, char **argv) {
         T(field(k) && field(k)->tier == Tier::regular && field(k)->group == "Controls" &&
           field(k)->restart == (std::string(k) == "controls_preset"));
     for (const char *k : {"level_mode", "level_target", "music_boost", "spotify_player", "spotify_boost",
-                          "apple_music_player", "apple_music_launch", "apple_music_boost", "volume_step",
+                          "apple_music_player", "apple_music_launch", "apple_music_boost",
+                          "netease_launch", "netease_boost", "qqmusic_launch", "qqmusic_boost",
+                          "kugou_launch", "kugou_boost", "volume_step",
                           "youtube_cache_mb", "key_toggle"})
         T(field(k) && field(k)->tier == Tier::advanced);
-    for (const char *k : {"volume", "shuffle", "world_genre", "world_share", "key_pause", "pad_pause", "wheel_volume", "apple_music"})
+    for (const char *k : {"volume", "shuffle", "world_genre", "world_share", "key_pause", "pad_pause", "wheel_volume",
+                          "apple_music", "netease", "qqmusic", "kugou"})
         T(field(k) && field(k)->tier == Tier::regular);
     const auto packaged = values(cfg);
     T(packaged.at("spotify_parked_seconds")=="0");

@@ -76,6 +76,12 @@ constexpr Placement settings_order[]={
     {"apple_music_launch",advanced_tab,"Apple Music","Open Apple Music if closed"},
     {"apple_music_boost",advanced_tab,"Apple Music","Apple Music boost"},
     {"tidal_launch",advanced_tab,"TIDAL","Open TIDAL if closed"},
+    {"netease_launch",advanced_tab,"NetEase Cloud Music","Open NetEase if closed"},
+    {"netease_boost",advanced_tab,"NetEase Cloud Music","NetEase boost"},
+    {"qqmusic_launch",advanced_tab,"QQ Music","Open QQ Music if closed"},
+    {"qqmusic_boost",advanced_tab,"QQ Music","QQ Music boost"},
+    {"kugou_launch",advanced_tab,"KuGou Music","Open KuGou if closed"},
+    {"kugou_boost",advanced_tab,"KuGou Music","KuGou boost"},
 
     {"pad_pause",advanced_tab,pad_section,"Play / pause"},
     {"pad_next_track",advanced_tab,pad_section,"Next song","pad_wheel_next_track"},
@@ -92,7 +98,8 @@ constexpr Placement settings_order[]={
 // Negative minima split the fill at zero and displace the handle. Keep
 // physical units in the label/editor and send only a percentage to the game.
 bool audio_meter(const Field& f){
-    return f.key=="music_boost" || f.key=="level_target" || f.key=="spotify_boost" || f.key=="apple_music_boost";
+    return f.key=="music_boost" || f.key=="level_target" || f.key=="spotify_boost" || f.key=="apple_music_boost" ||
+           f.key=="netease_boost" || f.key=="qqmusic_boost" || f.key=="kugou_boost";
 }
 constexpr int full_scale=100;
 // Wheel hold times move in tenths of a second; Now Playing time in milliseconds.
@@ -369,6 +376,12 @@ void NativePane::refresh(){
                     paragraph(i18n::tr("disabled.apple_off", "Turn on Apple Music in Sources."));
                 else if(key.starts_with("apple_music_") && upper(value("apple_music_player"))=="BROWSER")
                     paragraph(i18n::tr("disabled.apple_browser", "Set Player to Automatic, Desktop app or App window."));
+                else if(key.starts_with("netease_") && value("netease")!="1")
+                    paragraph(i18n::tr("disabled.netease_off", "Turn on NetEase Cloud Music in Sources."));
+                else if(key.starts_with("qqmusic_") && value("qqmusic")!="1")
+                    paragraph(i18n::tr("disabled.qqmusic_off", "Turn on QQ Music in Sources."));
+                else if(key.starts_with("kugou_") && value("kugou")!="1")
+                    paragraph(i18n::tr("disabled.kugou_off", "Turn on KuGou Music in Sources."));
                 else if(key=="key_toggle" || key=="pad_toggle")
                     paragraph(i18n::tr("disabled.radio_off_mode", "Custom Radio already plays when the car radio is off."));
                 else if(menu.audio_path()!=AudioPath::game)
@@ -381,6 +394,12 @@ void NativePane::refresh(){
                     paragraph(i18n::tr("disabled.spotify_capture", "The game could not get audio from the Spotify app."));
                 else if(key=="apple_music_boost")
                     paragraph(i18n::tr("disabled.apple_capture", "The game could not get audio from the Apple Music app."));
+                else if(key=="netease_boost")
+                    paragraph(i18n::tr("disabled.netease_capture", "The game could not get audio from NetEase Cloud Music."));
+                else if(key=="qqmusic_boost")
+                    paragraph(i18n::tr("disabled.qqmusic_capture", "The game could not get audio from QQ Music."));
+                else if(key=="kugou_boost")
+                    paragraph(i18n::tr("disabled.kugou_capture", "The game could not get audio from KuGou Music."));
             }
             int now=0,max=1,minimum=0,stride=1;
             auto kind=NativeRow::slider;

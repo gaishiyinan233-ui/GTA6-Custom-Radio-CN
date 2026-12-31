@@ -459,7 +459,7 @@ static int check_native_radio(bool stations_only=false){
         }
     }
     REQUIRE(controls==std::vector<std::string>({"PRESET","CONTROLLER - RADIO WHEEL","KEYBOARD SHORTCUTS"}));
-    REQUIRE(advanced==std::vector<std::string>({"GROUPS","AUDIO","PLAYBACK","YOUTUBE","SPOTIFY","SPOTIFAST / SOLOIST","APPLE MUSIC","TIDAL","CONTROLLER - ANYTIME"}));
+    REQUIRE(advanced==std::vector<std::string>({"GROUPS","AUDIO","PLAYBACK","YOUTUBE","SPOTIFY","SPOTIFAST / SOLOIST","APPLE MUSIC","TIDAL","NETEASE CLOUD MUSIC","QQ MUSIC","KUGOU MUSIC","CONTROLLER - ANYTIME"}));
     if(n.items().size()!=size_t(expected+4))std::fprintf(stderr,"native rows: %zu\n",n.items().size());
     REQUIRE(n.items().size()==size_t(expected+4));
     REQUIRE(change("key_vol_down") && change("record") && n.input("[",false,true) && change("save"));
@@ -599,7 +599,7 @@ static int check_native_radio(bool stations_only=false){
     REQUIRE(data["custom_logo"]=="private.png");
     // UIMeter and its number both read Value. No negative lower bounds
     // or signed values may reach the native percentage track.
-    for(auto id:{"music_boost","level_target","spotify_boost","apple_music_boost"}){
+    for(auto id:{"music_boost","level_target","spotify_boost","apple_music_boost","netease_boost","qqmusic_boost","kugou_boost"}){
         const auto m=row(id);
         REQUIRE(m.kind==NativeRow::slider && m.minimum==0 && m.maximum==100 && m.step==1);
         REQUIRE(m.flags & NativeRow::exact);
@@ -631,7 +631,7 @@ static int check_native_radio(bool stations_only=false){
     REQUIRE(command(6,"level_target") && n.input("-9.9") && change("save"));
     REQUIRE(n.typing() && change("cancel") && data["level_target"]=="-10");
     n.tab(1);REQUIRE(change("apple_music",1));n.tab(6);
-    for(auto id:{"music_boost","level_target","spotify_boost","apple_music_boost"}){
+    for(auto id:{"music_boost","level_target","spotify_boost","apple_music_boost","netease_boost","qqmusic_boost","kugou_boost"}){
         const auto* spec=field(id);
         REQUIRE(!change(id,-1) && !change(id,101));
         for(int pc=0;pc<=100;++pc){
@@ -653,6 +653,16 @@ static int check_native_radio(bool stations_only=false){
     REQUIRE(change("apple_music_player",0));
     n.tab(1);REQUIRE(change("apple_music",0));n.tab(6);
     REQUIRE(!row("apple_music_player").enabled);
+    struct CnRow { const char *toggle, *launch, *boost; };
+    for (const CnRow cn : {CnRow{"netease","netease_launch","netease_boost"},
+                           CnRow{"qqmusic","qqmusic_launch","qqmusic_boost"},
+                           CnRow{"kugou","kugou_launch","kugou_boost"}}) {
+        REQUIRE(row(cn.launch).enabled && row(cn.boost).enabled && row(cn.boost).current==40);
+        n.tab(1);REQUIRE(change(cn.toggle,0));n.tab(6);
+        REQUIRE(!row(cn.launch).enabled && !row(cn.boost).enabled);
+        n.tab(1);REQUIRE(change(cn.toggle,1));n.tab(6);
+        REQUIRE(row(cn.launch).enabled && row(cn.boost).enabled);
+    }
     std::cout<<"PASS native audio meters: 303 positions, signed labels, exact entry, reset and Spotify / Apple Music routing.\n";
     n.tab(0);
     data["shuffle"]="external";REQUIRE(change("shuffle",0) && data["shuffle"]=="external");

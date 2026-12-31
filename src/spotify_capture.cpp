@@ -4,6 +4,7 @@
 #include "spotify_capture.hpp"
 #include "capture_rate.hpp"
 #include "apple_music.hpp"
+#include "cn_music.hpp"
 #include "spotify.hpp"
 
 #include "game_audio.hpp"
@@ -36,8 +37,8 @@ LogFn g_log = nullptr;
 constexpr double kTargetRms = 0.16;   // a normal music level (about -16 dB)
 std::atomic<bool> g_run{false}, g_on{false};
 std::atomic<int> g_target{1};
-std::atomic<bool> g_ok[5]{{false}, {false}, {false}, {false}, {false}};
-std::atomic<bool> g_failed[5]{{false}, {false}, {false}, {false}, {false}};
+std::atomic<bool> g_ok[8]{{false}, {false}, {false}, {false}, {false}, {false}, {false}, {false}};
+std::atomic<bool> g_failed[8]{{false}, {false}, {false}, {false}, {false}, {false}, {false}, {false}};
 // Target 4 (any media app, #113): the program recorded, as the controller found it. Capture thread only.
 std::wstring g_media_exe;
 std::atomic<float> g_gain{1.0f};
@@ -49,21 +50,52 @@ std::uint64_t g_epoch = 0;
 std::atomic<int> g_cap_feed{0};   // The station buffer the recording goes into
 std::atomic<float> g_boost{1.0f};         // Spotify extra loudness on top of automatic level (1 = none)
 std::atomic<float> g_apple_boost{1.0f};   // Apple Music extra loudness on top of automatic level (1 = none)
+std::atomic<float> g_cn_boost[3]{{1.0f}, {1.0f}, {1.0f}};   // NetEase / QQ Music / KuGou boost
 std::thread g_thread;
 
-// 1 = Spotify, 2 = Apple Music, 3 = TIDAL, 4 = any media app (#113).
-int clamp_target(int t) { return t >= 2 && t <= 4 ? t : 1; }
-const char* target_tag(int t) { return t == 2 ? "apple" : t == 3 ? "tidal" : t == 4 ? "media" : "spotify"; }
-const char* target_name(int t) { return t == 2 ? "Apple Music" : t == 3 ? "TIDAL" : t == 4 ? "the media app" : "Spotify"; }
+// 1 = Spotify, 2 = Apple Music, 3 = TIDAL, 4 = media app, 5 = NetEase, 6 = QQ Music, 7 = KuGou.
+int clamp_target(int t) { return t >= 2 && t <= 7 ? t : 1; }
+const char* target_tag(int t) {
+    if (cn_is_target(t)) return cn_target_tag(t);
+    return t == 2 ? "apple" : t == 3 ? "tidal" : t == 4 ? "media" : "spotify";
+}
+const char* target_name(int t) {
+    if (cn_is_target(t)) return cn_target_name(t);
+    return t == 2 ? "Apple Music" : t == 3 ? "TIDAL" : t == 4 ? "the media app" : "Spotify";
+}
 
 bool is_target_exe(int target, const wchar_t* exe)
 {
     if (!exe) return false;
     if (target == 2) return apple_is_capture_exe(exe);
     if (target == 4) return !g_media_exe.empty() && !_wcsicmp(exe, g_media_exe.c_str());
+    if (cn_is_target(target)) return cn_is_capture_exe(target, exe);
     // TIDAL.exe is the app; its sound plays in the child TIDALPlayer.exe (inside the same tree).
     if (target == 3) return !_wcsicmp(exe, L"TIDAL.exe") || !_wcsicmp(exe, L"TIDALPlayer.exe");
     return !_wcsicmp(exe, L"Spotify.exe") || !_wcsicmp(exe, L"spotifast.exe");   // Spotifast plays in itself (#65)
+}
+
+bool is_in_process_tree(DWORD root_pid, DWORD candidate_pid)
+{
+    if (!root_pid || !candidate_pid) return false;
+    if (root_pid == candidate_pid) return true;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return false;
+    struct Link { DWORD pid, parent; };
+    std::vector<Link> procs;
+    PROCESSENTRY32W pe{sizeof pe};
+    for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe))
+        procs.push_back({pe.th32ProcessID, pe.th32ParentProcessID});
+    CloseHandle(snap);
+    DWORD cur = candidate_pid;
+    for (int depth = 0; depth < 16; ++depth) {
+        DWORD parent = 0;
+        for (const auto& p : procs) if (p.pid == cur) { parent = p.parent; break; }
+        if (!parent || parent == cur) break;
+        if (parent == root_pid) return true;
+        cur = parent;
+    }
+    return false;
 }
 
 struct Activation
@@ -149,22 +181,41 @@ float media_mixer_volume(int target, DWORD* out_pid = nullptr)
 // then AMPLibraryAgent.exe, then AppleMusic.exe / iTunes.exe.
 DWORD media_root(int target)
 {
+    DWORD session_pid = 0;
     if (target == 2) {
-        DWORD session_pid = 0;
         if (media_mixer_volume(target, &session_pid) >= 0.f && session_pid) return session_pid;
+    } else if (cn_is_target(target)) {
+        // Domestic desktop apps can play from a child CEF/Electron process or a separate audio helper.
+        // Prefer an active audio session's matching root process so the whole process tree is captured.
+        if (media_mixer_volume(target, &session_pid) < 0.f) session_pid = 0;
     }
     struct P { DWORD pid, parent; int rank; };
     std::vector<P> sp;
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) return 0;
+    if (snap == INVALID_HANDLE_VALUE) return session_pid;
     PROCESSENTRY32W pe{sizeof pe};
     for (BOOL ok = Process32FirstW(snap, &pe); ok; ok = Process32NextW(snap, &pe)) {
         if (is_target_exe(target, pe.szExeFile)) {
-            const int rank = target == 2 ? apple_capture_exe_rank(pe.szExeFile) : 0;
+            const int rank = target == 2 ? apple_capture_exe_rank(pe.szExeFile)
+                           : cn_is_target(target) ? cn_capture_exe_rank(target, pe.szExeFile)
+                           : 0;
             sp.push_back({pe.th32ProcessID, pe.th32ParentProcessID, rank});
         }
     }
     CloseHandle(snap);
+    if (session_pid && cn_is_target(target)) {
+        // Walk up within matching target executables to capture the root of this audio session's tree.
+        DWORD cur = session_pid;
+        for (int depth = 0; depth < 16; ++depth) {
+            DWORD parent = 0;
+            for (const P& p : sp) if (p.pid == cur) { parent = p.parent; break; }
+            bool parent_matches = false;
+            for (const P& q : sp) if (q.pid == parent) { parent_matches = true; break; }
+            if (!parent_matches || parent == cur) break;
+            cur = parent;
+        }
+        return cur;
+    }
     DWORD best = 0;
     int best_rank = -1;
     for (const P& p : sp) {
@@ -317,7 +368,7 @@ void run()
     SpotifyResumeLevel spotify_level;
     ULONGLONG retry_at = 0, vol_at = 0;
     float vol = -1.f;
-    bool told_fail[5]{}, told_ok[5]{}, told_lost = false, told_loud = false;
+    bool told_fail[8]{}, told_ok[8]{}, told_lost = false, told_loud = false;
     ULONGLONG lost_since = 0, loud_since = 0;
     std::vector<int16_t> pcm;
     double lvl_ms = -1.0;   // recent loudness (mean square), -1 = not measured yet
@@ -434,6 +485,12 @@ void run()
                 retry_at = 0;
                 continue;
             }
+            // For domestic desktop apps, re-attach if audio comes from a sibling/detached helper outside pid's tree.
+            if (cn_is_target(target) && session_pid && !is_in_process_tree(pid, session_pid)) {
+                close();
+                retry_at = 0;
+                continue;
+            }
             // Recording, but no sound anywhere for a while: say so once (it plays nowhere the mod can see).
             if (vol >= 0.f) { lost_since = 0; told_lost = false; }
             else if (!lost_since) lost_since = now;
@@ -495,7 +552,9 @@ void run()
                     const double want = std::clamp(kTargetRms / std::sqrt(lvl_ms), 0.5, 16.0);
                     agc += (want - agc) * std::min(1.0, frames / (48000.0 * 1.5));
                 }
-                const float boost = target == 2 ? g_apple_boost.load() : g_boost.load();
+                const float boost = target == 2 ? g_apple_boost.load()
+                                  : cn_is_target(target) ? g_cn_boost[target - kTargetNetease].load()
+                                  : g_boost.load();
                 // During uncertain mixer transitions, never boost normal-level input.
                 const float k = divisor == 1.f ? (std::min)(1.f, (float)agc * boost)
                                                : (float)agc * boost / divisor;
@@ -584,6 +643,11 @@ std::uint64_t spotcap_signal_ms() { return g_signal_ms.load(); }
 bool spotcap_ok(int target) { return g_ok[clamp_target(target)].load(); }
 void spotcap_set_boost_db(float db) { g_boost = std::pow(10.0f, std::clamp(db, -12.0f, 18.0f) / 20.0f); }
 void spotcap_set_apple_boost_db(float db) { g_apple_boost = std::pow(10.0f, std::clamp(db, -12.0f, 18.0f) / 20.0f); }
+void spotcap_set_cn_boost_db(int target, float db)
+{
+    if (!cn_is_target(target)) return;
+    g_cn_boost[target - kTargetNetease] = std::pow(10.0f, std::clamp(db, -12.0f, 18.0f) / 20.0f);
+}
 bool spotcap_failed(int target) { return g_failed[clamp_target(target)].load(); }
 
 } // namespace fm

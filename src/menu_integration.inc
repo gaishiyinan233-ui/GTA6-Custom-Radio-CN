@@ -105,6 +105,12 @@ static void apply_live_option(const fm::menu::Field& f) {
         fm::spotcap_set_boost_db(g_cfg.spotify_boost);
     if (f.key == "apple_music_boost")
         fm::spotcap_set_apple_boost_db(g_cfg.apple_music_boost);
+    if (f.key == "netease_boost")
+        fm::spotcap_set_cn_boost_db(5, g_cfg.netease_boost);
+    if (f.key == "qqmusic_boost")
+        fm::spotcap_set_cn_boost_db(6, g_cfg.qqmusic_boost);
+    if (f.key == "kugou_boost")
+        fm::spotcap_set_cn_boost_db(7, g_cfg.kugou_boost);
 }
 static std::string save_options(const std::vector<fm::menu::SettingEdit>& edits) {
     if (edits.empty()) return {};
@@ -350,6 +356,9 @@ void setup_radio_menu() {
     };
     a.spotify_capture_failed = [] { return fm::spotcap_failed(1); };
     a.apple_capture_failed = [] { return fm::spotcap_failed(2); };
+    a.netease_capture_failed = [] { return fm::spotcap_failed(5); };
+    a.qqmusic_capture_failed = [] { return fm::spotcap_failed(6); };
+    a.kugou_capture_failed = [] { return fm::spotcap_failed(7); };
     a.xbox_prompts=xbox_names;
     a.pad_label=[](const std::string &value,int xbox){
         return xbox<0 ? pad_name(parse_pad(value)) : pad_name(parse_pad(value),xbox==1);

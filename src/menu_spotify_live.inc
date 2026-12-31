@@ -1,4 +1,5 @@
-// Streaming sources that can be turned on and off live: Spotify (media 1), Apple Music (2), TIDAL (3), Media app (4).
+// Streaming sources that can be turned on and off live:
+// Spotify (1), Apple Music (2), TIDAL (3), Media app (4), NetEase Cloud Music (5), QQ Music (6), KuGou Music (7).
 struct StreamingSource {
     const char *key;      // radio.ini key
     const char *label;    // shown to the player
@@ -11,6 +12,9 @@ static const StreamingSource kStreamingSources[] = {
     {"apple_music", "Apple Music", "apple", L"Apple Music", 2},
     {"tidal", "TIDAL", "tidal", L"TIDAL", 3},
     {"media_app", "Media app", "media", L"Media app", 4},
+    {"netease", "NetEase Cloud Music", "netease", L"NetEase Cloud Music", 5},
+    {"qqmusic", "QQ Music", "qqmusic", L"QQ Music", 6},
+    {"kugou", "KuGou Music", "kugou", L"KuGou Music", 7},
 };
 static const StreamingSource *streaming_source(const std::string &key) {
     for (const auto &s : kStreamingSources)
@@ -18,10 +22,22 @@ static const StreamingSource *streaming_source(const std::string &key) {
     return nullptr;
 }
 static int &streaming_station(int media) {
-    return media == 2 ? g_apple_station : media == 3 ? g_tidal_station : media == 4 ? g_media_station : g_spotify_station;
+    return media == 2 ? g_apple_station
+         : media == 3 ? g_tidal_station
+         : media == 4 ? g_media_station
+         : media == 5 ? g_netease_station
+         : media == 6 ? g_qqmusic_station
+         : media == 7 ? g_kugou_station
+         : g_spotify_station;
 }
 static bool streaming_enabled(int media) {
-    return media == 2 ? g_cfg.apple_music : media == 3 ? g_cfg.tidal : media == 4 ? g_cfg.media_app : g_cfg.spotify;
+    return media == 2 ? g_cfg.apple_music
+         : media == 3 ? g_cfg.tidal
+         : media == 4 ? g_cfg.media_app
+         : media == 5 ? g_cfg.netease
+         : media == 6 ? g_cfg.qqmusic
+         : media == 7 ? g_cfg.kugou
+         : g_cfg.spotify;
 }
 
 static std::string preflight_spotify_option(const std::string &key, const std::string &value) {
@@ -56,6 +72,18 @@ static void apply_spotify_option(const std::string &key) {
         fm::spotify_set_tidal_launch(g_cfg.tidal_launch);
         return;
     }
+    if (key=="netease_launch") {
+        fm::spotify_set_netease_launch(g_cfg.netease_launch);
+        return;
+    }
+    if (key=="qqmusic_launch") {
+        fm::spotify_set_qqmusic_launch(g_cfg.qqmusic_launch);
+        return;
+    }
+    if (key=="kugou_launch") {
+        fm::spotify_set_kugou_launch(g_cfg.kugou_launch);
+        return;
+    }
     const StreamingSource *src = streaming_source(key);
     if (!src) return;
     const bool enabled = streaming_enabled(src->media);
@@ -70,6 +98,7 @@ static void apply_spotify_option(const std::string &key) {
     if (station >= 0) source_ids[station] = src->id;
     g_engine.set_station_off(station, !enabled);
     fm::spotify_set_available(g_cfg.spotify, g_cfg.apple_music, g_cfg.tidal);
+    fm::spotify_set_cn_available(g_cfg.netease, g_cfg.qqmusic, g_cfg.kugou);
     fm::spotify_set_media_app(g_cfg.media_app);
     if (old != g_engine.station_index()) {
         remember_source();

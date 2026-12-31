@@ -1,5 +1,44 @@
-GTA6 CUSTOM RADIO
-=================
+GTA6 CUSTOM RADIO — CN ENHANCED EDITION (v2.1.0-cn.1)
+=====================================================
+
+Third-party enhanced edition based on GTA6 Custom Radio v2.1.0
+(https://github.com/kunaiss/GTA-6-Custom-Radio-Station, GPLv3).
+
+Play your own station in GTA VI. Use local music, YouTube / SoundCloud playlists,
+live radio streams, Plex, Subsonic (Navidrome, Gonic), Spotify, Apple Music, TIDAL,
+and NATIVE Chinese desktop music platforms — NetEase Cloud Music, QQ Music, and
+KuGou Music — all built directly into gta6-custom-radio.asi with no extra plugins
+or external helper scripts required.
+
+Bilingual UI (English & Simplified Chinese):
+Switch freely in-game under Pause > Custom Radio Settings > Appearance > Language
+(Automatic / English / 简体中文), or edit `language=auto|en|zh-CN` in radio.ini.
+See README_CN.txt for the full Chinese guide (中文使用说明请查看 README_CN.txt).
+
+CHINESE MUSIC PLATFORMS (NETEASE / QQ MUSIC / KUGOU)
+----------------------------------------------------
+
+NetEase Cloud Music (网易云音乐), QQ Music (QQ 音乐), and KuGou Music (酷狗音乐)
+are supported natively inside gta6-custom-radio.asi via Windows System Media
+Transport Controls (SMTC) and WASAPI process loopback audio capture:
+
+1. Start NetEase Cloud Music, QQ Music, or KuGou Music on Windows (or keep
+   "Open <App> if closed" enabled under Advanced to launch it automatically).
+2. Sign in and pick a playlist in the desktop client itself (no account info is
+   ever shared with the mod). Make sure system media controls (SMTC) are enabled
+   and exclusive audio output (WASAPI Exclusive / ASIO) is turned OFF.
+3. In-game, select Custom on the radio wheel and press Page Down / Page Up (or
+   controller X / Square) to switch to NetEase Cloud Music, QQ Music, or KuGou Music.
+   - Or enable "Multiple stations" (separate_stations=1) to give each music app
+     its own dedicated station on the radio wheel.
+4. Audio routes through the game's 3D sound engine (car speakers, directional
+   audio, distance fade, door muffling, club lights), with song title/artist,
+   album cover art on the Now Playing card and wheel, synced lyrics, and per-app
+   boost (dB) sliders in Advanced settings.
+5. By default (hide_uninstalled=1), only desktop apps detected as installed on
+   your PC appear in the source list.
+
+--- Original GTA6 Custom Radio v2.1.0 Documentation ---
 
 Play your own station in GTA VI. Use local music, YouTube playlists, Plex,
 Subsonic servers (Navidrome, Gonic) or Spotify in a car or at a speaker.

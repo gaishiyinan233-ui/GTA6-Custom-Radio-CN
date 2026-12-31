@@ -49,7 +49,8 @@ struct Actions {
     std::function<std::string(const std::string &, bool)> source_set;
     std::function<std::string(const std::string &)> remove, link_status, retry;
     std::function<AudioPath()> audio;
-    std::function<bool()> spotify_capture_failed, apple_capture_failed, xbox_prompts;
+    std::function<bool()> spotify_capture_failed, apple_capture_failed,
+                          netease_capture_failed, qqmusic_capture_failed, kugou_capture_failed, xbox_prompts;
     // A pad binding's button names. xbox: 1 = Xbox names, 0 = PlayStation, -1 = the controller in use.
     std::function<std::string(const std::string &, int xbox)> pad_label;
     // Only called after explicit confirmation. Empty means the request was accepted.
@@ -287,6 +288,9 @@ struct Menu {
     AudioPath opened_audio = AudioPath::game;
     bool opened_without_spotify_capture = false;
     bool opened_without_apple_capture = false;
+    bool opened_without_netease_capture = false;
+    bool opened_without_qqmusic_capture = false;
+    bool opened_without_kugou_capture = false;
     std::string group, url, linkname, draft, original;
     std::string binding_title, binding_key, binding_pad;
     const Field *spec = nullptr;

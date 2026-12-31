@@ -21,16 +21,19 @@ struct SpotifyConfig {
     std::string apple_player = "auto";   // Apple Music: auto | app | browser | window
     bool apple_launch = true;
     bool tidal_launch = true;            // start the TIDAL app if no player is open
+    bool netease_launch = true;          // start NetEase Cloud Music if no player is open
+    bool qqmusic_launch = true;          // start QQ Music if no player is open
+    bool kugou_launch = true;            // start KuGou Music if no player is open
 };
 
 struct SpotifyState {
-    bool desktop_app = false;      // the selected session belongs to a capturable desktop app (Spotify, Apple Music or TIDAL)
+    bool desktop_app = false;      // the selected session belongs to a capturable desktop app
     bool found = false;            // a player session is open
     bool playing = false;
     std::string title, artist;
     double pos_s = 0, len_s = 0;
     unsigned song_id = 0;          // changes with every new song
-    int target = 0;                // which app this state belongs to (1 Spotify, 2 Apple Music, 3 TIDAL, 4 any media app)
+    int target = 0;                // 1 Spotify, 2 Apple Music, 3 TIDAL, 4 media app, 5 NetEase, 6 QQ Music, 7 KuGou
     std::wstring exe;              // target 4: the program whose sound is recorded (lower case), empty if it can't be
     bool repeat = false;           // the player repeats the song playing for Custom (issue #57)
     std::shared_ptr<const std::vector<uint8_t>> art;   // the song's cover picture from Windows' media controls, if any
@@ -40,18 +43,22 @@ void spotify_start(LogFn log, const SpotifyConfig& cfg);
 void spotify_stop();
 void spotify_window_closed(); // ask the controller or helper to release its mixer leases
 void spotify_set_available(bool spotify, bool apple, bool tidal);
+void spotify_set_cn_available(bool netease, bool qqmusic, bool kugou);
 void spotify_set_media_app(bool on);   // the "Media app" source (#113): any app or browser tab in Windows' media controls
-// Is the streaming app installed on this PC? (1 = Spotify, 3 = TIDAL.) The menu and startup use
-// this to hide a source that can never play. Tests swap in a stub with set_app_installed_probe.
+// Is the streaming app installed on this PC? (1 Spotify, 3 TIDAL, 5 NetEase, 6 QQ Music, 7 KuGou.)
+// The menu and startup use this to hide a source that can never play. Tests swap in a stub with set_app_installed_probe.
 bool streaming_app_installed(int target);
 void set_app_installed_probe(bool (*probe)(int target)); // nullptr restores the real check
 void spotify_set_preferences(const std::string& player, bool launch);
 void spotify_set_tidal_launch(bool launch);  // live TIDAL "open if closed" edit (applies to the next activation)
+void spotify_set_netease_launch(bool launch);
+void spotify_set_qqmusic_launch(bool launch);
+void spotify_set_kugou_launch(bool launch);
 void spotify_set_apple_preferences(const std::string& player, bool launch);
 
 // Called by the engine while a music source is Custom's source.
 // Which app is Custom's source: 0 = none (the last one is paused, volume restored), 1 = Spotify,
-// 2 = Apple Music (app or music.apple.com), 3 = TIDAL (app or listen.tidal.com).
+// 2 = Apple Music, 3 = TIDAL, 4 = Media app, 5 = NetEase Cloud Music, 6 = QQ Music, 7 = KuGou Music.
 void spotify_set_active(int target);
 void spotify_set_playback(bool playing, float volume); // paired transport and per-app mixer level (0..1)
 void spotify_next();

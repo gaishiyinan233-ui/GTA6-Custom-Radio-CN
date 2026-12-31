@@ -106,6 +106,7 @@ static std::string number(double n);
 static std::string effective_number(const Field &f,const std::string &value) {
     if (!parking_option(f) && !spotify_timing(f) && !spotify_fade_level(f) && f.key!="spotify_door_muffle" && f.key!="spotify_parked_seconds" &&
         f.key!="music_boost" && f.key!="spotify_boost" && f.key!="apple_music_boost" &&
+        f.key!="netease_boost" && f.key!="qqmusic_boost" && f.key!="kugou_boost" &&
         f.key!="scrub_step_seconds" && f.key!="volume_step" &&
         f.key!="level_target" && f.key!="now_playing_seconds" &&
         f.key!="pause_hold_seconds" && f.key!="repeat_hold_seconds" && f.key!="source_hold_seconds") return value;
@@ -138,7 +139,8 @@ static std::string unit(const Field &f) {
     if (k == "volume" || k == "game_radio_volume" || spotify_fade_level(f) || k == "spotify_door_muffle" ||
         k == "world_share" || k == "volume_step" || k == "outside_volume" || k == "soloist_game_volume")
         return "%";
-    if (k == "music_boost" || k == "spotify_boost" || k == "apple_music_boost")
+    if (k == "music_boost" || k == "spotify_boost" || k == "apple_music_boost" ||
+        k == "netease_boost" || k == "qqmusic_boost" || k == "kugou_boost")
         return " dB";
     if (k == "outside_range" || k == "radio_range")
         return " m";
@@ -381,7 +383,9 @@ bool Menu::show_field(const Field &f, Tier tier) const {
         if (f.key == "spotify_boost") return audio_path() == AudioPath::game && upper(get("spotify_player")) != "BROWSER"
             && !opened_without_spotify_capture;
     }
-    if (f.key == "hide_uninstalled") return get("spotify") == "1" || get("tidal") == "1";
+    if (f.key == "hide_uninstalled")
+        return get("spotify") == "1" || get("tidal") == "1" ||
+               get("netease") == "1" || get("qqmusic") == "1" || get("kugou") == "1";
     // Stations of their own play through the game's speakers, on the wheel.
     if (f.key == "separate_stations") return get("game_sound") == "1" && upper(get("mode")) == "WHEEL";
     if (f.key == "show_custom" || f.key == "double_tap_station")
@@ -391,6 +395,18 @@ bool Menu::show_field(const Field &f, Tier tier) const {
         if (f.key == "apple_music_launch") return upper(get("apple_music_player")) != "BROWSER";
         if (f.key == "apple_music_boost") return audio_path() == AudioPath::game && upper(get("apple_music_player")) != "BROWSER"
             && !opened_without_apple_capture;
+    }
+    if (f.key == "netease_launch" || f.key == "netease_boost") {
+        if (get("netease") != "1") return false;
+        if (f.key == "netease_boost") return audio_path() == AudioPath::game && !opened_without_netease_capture;
+    }
+    if (f.key == "qqmusic_launch" || f.key == "qqmusic_boost") {
+        if (get("qqmusic") != "1") return false;
+        if (f.key == "qqmusic_boost") return audio_path() == AudioPath::game && !opened_without_qqmusic_capture;
+    }
+    if (f.key == "kugou_launch" || f.key == "kugou_boost") {
+        if (get("kugou") != "1") return false;
+        if (f.key == "kugou_boost") return audio_path() == AudioPath::game && !opened_without_kugou_capture;
     }
     if (f.key == "pad_wheel_vol_up" || f.key == "pad_wheel_vol_down" || f.key == "volume_step")
         return get("wheel_volume") == "1";
@@ -453,6 +469,9 @@ void Menu::open() {
     opened_audio = act.audio ? act.audio() : AudioPath::game;
     opened_without_spotify_capture = act.spotify_capture_failed && act.spotify_capture_failed();
     opened_without_apple_capture = act.apple_capture_failed && act.apple_capture_failed();
+    opened_without_netease_capture = act.netease_capture_failed && act.netease_capture_failed();
+    opened_without_qqmusic_capture = act.qqmusic_capture_failed && act.qqmusic_capture_failed();
+    opened_without_kugou_capture = act.kugou_capture_failed && act.kugou_capture_failed();
     group=groups[playback_tab];
     category_index=playback_tab;
     go(4);

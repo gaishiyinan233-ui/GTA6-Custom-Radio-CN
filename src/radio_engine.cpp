@@ -6,6 +6,7 @@
 // Streams use WinHTTP, so both http:// and https:// station URLs work.
 
 #include "radio_engine.hpp"
+#include "i18n.hpp"
 #include "spotify_dialogue.hpp"
 #include "spotify_car.hpp"
 #include "server_music.hpp"
@@ -1407,7 +1408,18 @@ void RadioEngine::worker()
             const bool audible = SpotifyPower::allow_play(follow, play, can_probe, capture_watch.failed());
             spotify_set_playback(audible, quiet || native_lease || (follow && audible)
                 ? kSpotifyQuietVolume : (follow ? 0.f : base * envelope));
-            const char* app = media == 2 ? "Apple Music" : media == 3 ? "TIDAL" : media == 4 ? "Media app" : "Spotify";
+            const char* app_en = media == 2 ? "Apple Music"
+                               : media == 3 ? "TIDAL"
+                               : media == 4 ? "Media app"
+                               : media == 5 ? "NetEase Cloud Music"
+                               : media == 6 ? "QQ Music"
+                               : media == 7 ? "KuGou Music"
+                               : "Spotify";
+            const std::string app_disp = media == 4 ? i18n::tr("sources.media_app", "Media app")
+                                       : media == 5 ? i18n::tr("sources.netease", "NetEase Cloud Music")
+                                       : media == 6 ? i18n::tr("sources.qqmusic", "QQ Music")
+                                       : media == 7 ? i18n::tr("sources.kugou", "KuGou Music")
+                                       : std::string(app_en);
             if (sp.target != media) {
                 // The controller hasn't switched over yet: don't show the last app's song.
                 np_len_ = 0; np_pos_ = 0; seek_ms_ = 0;
@@ -1416,16 +1428,16 @@ void RadioEngine::worker()
             }
             if (!sp.found && spot_song != ~0u) {
                 spot_song = ~0u;
-                publish_title(app, app, std::string("Open ") + app + " to play");
+                publish_title(app_disp, app_disp, i18n::trf("media.open_to_play", "Open {0} to play", {app_disp}));
             }
             if (sp.found && sp.song_id != spot_song) {
                 spot_song = sp.song_id;
                 if (sp.title.empty()) {
-                    log_("custom-radio: [%s] nothing loaded in the player yet", app);
-                    publish_title(app, app, std::string("Play a song in ") + app);
+                    log_("custom-radio: [%s] nothing loaded in the player yet", app_en);
+                    publish_title(app_disp, app_disp, i18n::trf("media.play_a_song", "Play a song in {0}", {app_disp}));
                 } else {
                     const std::string text = sp.artist.empty() ? sp.title : sp.artist + " - " + sp.title;
-                    log_("custom-radio: [%s] %s", app, text.c_str());
+                    log_("custom-radio: [%s] %s", app_en, text.c_str());
                     publish_title(text, sp.title, sp.artist, {}, sp.art);
                 }
             }

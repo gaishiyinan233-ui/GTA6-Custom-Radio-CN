@@ -253,6 +253,15 @@ struct Config {
     bool apple_music_launch = true;
     bool tidal = true;                                // "TIDAL" source on Custom
     bool tidal_launch = true;                         // start the TIDAL app when its source is selected
+    bool netease = true;                              // "NetEase Cloud Music" source on Custom
+    bool netease_launch = true;                       // start NetEase Cloud Music when its source is selected
+    float netease_boost = 0.0f;                       // dB on top of NetEase automatic level
+    bool qqmusic = true;                              // "QQ Music" source on Custom
+    bool qqmusic_launch = true;                       // start QQ Music when its source is selected
+    float qqmusic_boost = 0.0f;                       // dB on top of QQ Music automatic level
+    bool kugou = true;                                // "KuGou Music" source on Custom
+    bool kugou_launch = true;                         // start KuGou Music when its source is selected
+    float kugou_boost = 0.0f;                         // dB on top of KuGou automatic level
     bool media_app = false;                           // "Media app" source: any app or browser tab Windows lists (#113)
     bool double_tap_custom = true;                    // double-tap D-pad Right in a vehicle: back to your station (#117)
     std::string double_tap_station = "previous";      // where it goes: "previous" or a station's hash (hex)
@@ -612,12 +621,26 @@ const char kDefaultIni[] =
     "tidal=1\n"
     "; 1 = start the TIDAL app when you pick the TIDAL source and no player is open\n"
     "tidal_launch=1\n"
+    ";\n"
+    "; NetEase Cloud Music / QQ Music / KuGou Music (CN desktop apps via Windows media controls + game audio):\n"
+    "; Turn on each desktop app you want; hide_uninstalled=1 automatically hides apps not installed on this PC.\n"
+    "netease=1\n"
+    "netease_launch=1\n"
+    "netease_boost=0\n"
+    "qqmusic=1\n"
+    "qqmusic_launch=1\n"
+    "qqmusic_boost=0\n"
+    "kugou=1\n"
+    "kugou_launch=1\n"
+    "kugou_boost=0\n"
+    ";\n"
     "; 1 = a \"Media app\" source: whatever app or browser tab is playing in Windows' media controls ([untitled],\n"
     "; YouTube Music or Deezer in a browser, a music player, ...) plays through the game, steered like Spotify.\n"
     "media_app=0\n"
     ";\n"
     "; hide_uninstalled: 1 = a streaming source only appears when its app is installed on this PC\n"
-    "; (Spotify and TIDAL are checked; Apple Music is not). 0 = show every source you enabled.\n"
+    "; (Spotify, TIDAL, NetEase Cloud Music, QQ Music and KuGou Music are checked; Apple Music is not).\n"
+    "; 0 = show every source you enabled.\n"
     "hide_uninstalled=1\n"
     ";\n"
     "; With the Spotify app and game_sound=1, Spotify is heard through the game like your music (the app\n"
@@ -878,6 +901,15 @@ Config parse_config(const std::string& text)
         else if (k == "APPLE_MUSIC_LAUNCH") c.apple_music_launch = atoi(v.c_str()) != 0;
         else if (k == "TIDAL") c.tidal = atoi(v.c_str()) != 0;
         else if (k == "TIDAL_LAUNCH") c.tidal_launch = atoi(v.c_str()) != 0;
+        else if (k == "NETEASE") c.netease = atoi(v.c_str()) != 0;
+        else if (k == "NETEASE_LAUNCH") c.netease_launch = atoi(v.c_str()) != 0;
+        else if (k == "NETEASE_BOOST") c.netease_boost = (float)atof(v.c_str());
+        else if (k == "QQMUSIC") c.qqmusic = atoi(v.c_str()) != 0;
+        else if (k == "QQMUSIC_LAUNCH") c.qqmusic_launch = atoi(v.c_str()) != 0;
+        else if (k == "QQMUSIC_BOOST") c.qqmusic_boost = (float)atof(v.c_str());
+        else if (k == "KUGOU") c.kugou = atoi(v.c_str()) != 0;
+        else if (k == "KUGOU_LAUNCH") c.kugou_launch = atoi(v.c_str()) != 0;
+        else if (k == "KUGOU_BOOST") c.kugou_boost = (float)atof(v.c_str());
         else if (k == "MEDIA_APP") c.media_app = atoi(v.c_str()) != 0;
         else if (k == "DOUBLE_TAP_CUSTOM") c.double_tap_custom = atoi(v.c_str()) != 0;
         else if (k == "DOUBLE_TAP_STATION") c.double_tap_station = v;
@@ -2240,6 +2272,9 @@ void classify_station(ExtraStation& s)
     else if (kind == "apple" || kind == "applemusic") s.src.media = 2;
     else if (kind == "tidal") s.src.media = 3;
     else if (kind == "mediaapp" || kind == "media") s.src.media = 4;   // any app or browser tab Windows lists (#113)
+    else if (kind == "netease" || kind == "cloudmusic" || kind == "neteasecloudmusic") s.src.media = 5;
+    else if (kind == "qqmusic" || kind == "qq") s.src.media = 6;
+    else if (kind == "kugou" || kind == "kugoumusic" || kind == "kgmusic") s.src.media = 7;
     else if (kind.rfind("stream:", 0) == 0) {   // an internet radio stream (#112), played live by ffmpeg
         std::string url = trim(s.source.substr(s.source.find(':') + 1));
         if (fm::menu::stream_url(url).empty()) logf("stations: %s has a stream that isn't a link: %s; it plays its songs", s.name.c_str(), url.c_str());
@@ -2281,6 +2316,9 @@ std::string source_key(const fm::Station& st)
     if (st.media == 2) return "apple";
     if (st.media == 3) return "tidal";
     if (st.media == 4) return "mediaapp";
+    if (st.media == 5) return "netease";
+    if (st.media == 6) return "qqmusic";
+    if (st.media == 7) return "kugou";
     if (st.live_ffmpeg) return "stream:" + st.url;   // an internet radio stream (streams.txt, #112)
     return st.url;
 }
@@ -3155,7 +3193,10 @@ bool save_sources_off()
     CloseHandle(h);
     return ok;
 }
-bool app_source(const std::string& id) { return id == "spotify" || id == "apple" || id == "tidal" || id == "media"; }
+bool app_source(const std::string& id) {
+    return id == "spotify" || id == "apple" || id == "tidal" || id == "media" ||
+           id == "netease" || id == "qqmusic" || id == "kugou";
+}
 // Takes a source off Custom (or puts it back), keeping at least one: with none left, Local Music comes back.
 void set_custom_source_off(int i, bool off)
 {
@@ -3243,9 +3284,12 @@ static int g_spotify_station = -1; // tick-owned, retained when hidden; never id
 static int g_apple_station = -1;   // tick-owned, retained when hidden; never identify by display name
 static int g_tidal_station = -1;   // same for the TIDAL source
 static int g_media_station = -1;   // same for the "Media app" source (#113)
-// Library sources cannot occupy the dedicated Spotify / Apple Music / TIDAL slots or the Local Music fallback.
+static int g_netease_station = -1; // same for NetEase Cloud Music
+static int g_qqmusic_station = -1; // same for QQ Music
+static int g_kugou_station = -1;   // same for KuGou Music
+// Library sources cannot occupy the dedicated streaming app slots or the Local Music fallback.
 static size_t library_slot_limit() {
-    return fm::RadioEngine::kMaxStations-(g_spotify_station<0 ? 1 : 0)-(g_apple_station<0 ? 1 : 0)-(g_tidal_station<0 ? 1 : 0)-(g_media_station<0 ? 1 : 0)-(g_has_local ? 0 : 1);
+    return fm::RadioEngine::kMaxStations-(g_spotify_station<0 ? 1 : 0)-(g_apple_station<0 ? 1 : 0)-(g_tidal_station<0 ? 1 : 0)-(g_media_station<0 ? 1 : 0)-(g_netease_station<0 ? 1 : 0)-(g_qqmusic_station<0 ? 1 : 0)-(g_kugou_station<0 ? 1 : 0)-(g_has_local ? 0 : 1);
 }
 bool can_add_nonlocal_source()
 {
@@ -3538,6 +3582,9 @@ static std::vector<fm::menu::StationRow> menu_stations()
         else if (s.src.media == 2) { what = "Plays Apple Music."; tag = "Apple Music"; }
         else if (s.src.media == 3) { what = "Plays TIDAL."; tag = "TIDAL"; }
         else if (s.src.media == 4) { what = "Plays the Media app: whatever app or browser tab Windows lists as playing."; tag = "Media app"; }
+        else if (s.src.media == 5) { what = "Plays NetEase Cloud Music."; tag = "NetEase Cloud Music"; }
+        else if (s.src.media == 6) { what = "Plays QQ Music."; tag = "QQ Music"; }
+        else if (s.src.media == 7) { what = "Plays KuGou Music."; tag = "KuGou Music"; }
         else if (s.src.url.rfind("plex:", 0) == 0) { what = "Plays from Plex: " + s.src.url.substr(5); tag = "Plex"; }
         else if (s.src.url.rfind("subsonic:", 0) == 0) {
             what = "Plays from Subsonic: " + (s.src.url.rfind("subsonic:name:", 0) == 0 ? s.src.url.substr(14) : s.name);
@@ -5474,6 +5521,10 @@ void VISE_CALL on_tick(void*, double dt)
         else {
             std::string src = narrow(cur_engine().station_name(cur_engine().station_index()));
             if (src == "Local Music") src = fm::i18n::tr("sources.local_music", "Local Music");
+            else if (src == "Media app") src = fm::i18n::tr("sources.media_app", "Media app");
+            else if (src == "NetEase Cloud Music") src = fm::i18n::tr("sources.netease", "NetEase Cloud Music");
+            else if (src == "QQ Music") src = fm::i18n::tr("sources.qqmusic", "QQ Music");
+            else if (src == "KuGou Music") src = fm::i18n::tr("sources.kugou", "KuGou Music");
             o.source = fm::i18n::trf("hud.source_prefix", "Source: {0}", {src});
         }
         o.xbox_names = xbox_names();
@@ -6098,8 +6149,14 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     // TIDAL register a URL protocol on install; the known install folders are the fallback).
     const bool spotify_on = g_cfg.spotify && (!g_cfg.hide_uninstalled || fm::streaming_app_installed(1));
     const bool tidal_on = g_cfg.tidal && (!g_cfg.hide_uninstalled || fm::streaming_app_installed(3));
+    const bool netease_on = g_cfg.netease && (!g_cfg.hide_uninstalled || fm::streaming_app_installed(5));
+    const bool qqmusic_on = g_cfg.qqmusic && (!g_cfg.hide_uninstalled || fm::streaming_app_installed(6));
+    const bool kugou_on = g_cfg.kugou && (!g_cfg.hide_uninstalled || fm::streaming_app_installed(7));
     if (g_cfg.spotify && !spotify_on) logf("custom-radio: Spotify is not installed; its source stays hidden");
     if (g_cfg.tidal && !tidal_on) logf("custom-radio: TIDAL is not installed; its source stays hidden");
+    if (g_cfg.netease && !netease_on) logf("custom-radio: NetEase Cloud Music is not installed; its source stays hidden");
+    if (g_cfg.qqmusic && !qqmusic_on) logf("custom-radio: QQ Music is not installed; its source stays hidden");
+    if (g_cfg.kugou && !kugou_on) logf("custom-radio: KuGou Music is not installed; its source stays hidden");
     g_spotify_station = -1;
     if (spotify_on) {
         g_spotify_station = (int)stations.size();
@@ -6123,6 +6180,30 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         td.name = L"TIDAL";
         td.media = 3;
         stations.push_back(std::move(td));
+    }
+    g_netease_station = -1;
+    if (netease_on) {
+        g_netease_station = (int)stations.size();
+        fm::Station ne;
+        ne.name = L"NetEase Cloud Music";
+        ne.media = 5;
+        stations.push_back(std::move(ne));
+    }
+    g_qqmusic_station = -1;
+    if (qqmusic_on) {
+        g_qqmusic_station = (int)stations.size();
+        fm::Station qq;
+        qq.name = L"QQ Music";
+        qq.media = 6;
+        stations.push_back(std::move(qq));
+    }
+    g_kugou_station = -1;
+    if (kugou_on) {
+        g_kugou_station = (int)stations.size();
+        fm::Station kg;
+        kg.name = L"KuGou Music";
+        kg.media = 7;
+        stations.push_back(std::move(kg));
     }
     g_media_station = -1;
     if (g_cfg.media_app) {
@@ -6246,7 +6327,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     source_ids.fill({});
     for(size_t i=0;i<stations.size();++i){
         const auto& s=stations[i];
-        if(s.media)source_ids[i]=s.media==1?"spotify":s.media==2?"apple":s.media==3?"tidal":"media";
+        if(s.media)source_ids[i]=s.media==1?"spotify":s.media==2?"apple":s.media==3?"tidal":s.media==5?"netease":s.media==6?"qqmusic":s.media==7?"kugou":"media";
         else if(s.url.empty())source_ids[i]="local";
         else if(s.url.starts_with("plex:")){
             const auto name=s.url.substr(5);
@@ -6303,7 +6384,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             }
         if (off) logf("custom-radio: %d source(s) switched off (Your sources)", off);
     }
-    bool x_media[5] = {};   // a station of your own uses this app (1 Spotify, 2 Apple Music, 3 TIDAL, 4 Media app)
+    bool x_media[8] = {};   // a station of your own uses this app (1 Spotify .. 7 KuGou)
     if (!separate && g_cfg.wheel_mode && g_cfg.game_sound)
         logf("stations: separate_stations=0: Custom holds all your sources (as always); stations\\ folders are not on the wheel");
     g_started_separate = separate;
@@ -6402,7 +6483,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                     g_xwatch[i] = std::thread(watch_folder, s.dir, known, g_xeng[i].get());
             }
             const char* what = s.src.media == 1 ? "Spotify" : s.src.media == 2 ? "Apple Music" : s.src.media == 3 ? "TIDAL"
-                             : s.src.media == 4 ? "the Media app" : s.src.live_ffmpeg ? "an internet radio stream"
+                             : s.src.media == 4 ? "the Media app" : s.src.media == 5 ? "NetEase Cloud Music"
+                             : s.src.media == 6 ? "QQ Music" : s.src.media == 7 ? "KuGou Music" : s.src.live_ffmpeg ? "an internet radio stream"
                              : s.src.url.rfind("plex:", 0) == 0 ? "a Plex playlist" : s.src.url.rfind("subsonic:", 0) == 0
                              ? "a Subsonic playlist" : s.src.youtube ? "a YouTube link" : !s.src.url.empty() ? "a stream link" : nullptr;
             if (what)
@@ -6447,11 +6529,18 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         sc.apple_player = g_cfg.apple_music_player;
         sc.apple_launch = g_cfg.apple_music_launch;
         sc.tidal_launch = g_cfg.tidal_launch;
+        sc.netease_launch = g_cfg.netease_launch;
+        sc.qqmusic_launch = g_cfg.qqmusic_launch;
+        sc.kugou_launch = g_cfg.kugou_launch;
         fm::spotify_set_available(spotify_on || x_media[1], g_cfg.apple_music || x_media[2], tidal_on || x_media[3]);
+        fm::spotify_set_cn_available(netease_on || x_media[5], qqmusic_on || x_media[6], kugou_on || x_media[7]);
         fm::spotify_set_media_app(g_cfg.media_app || x_media[4]);
         fm::spotify_start(&logf, sc);
         fm::spotcap_set_boost_db(g_cfg.spotify_boost);
         fm::spotcap_set_apple_boost_db(g_cfg.apple_music_boost);
+        fm::spotcap_set_cn_boost_db(5, g_cfg.netease_boost);
+        fm::spotcap_set_cn_boost_db(6, g_cfg.qqmusic_boost);
+        fm::spotcap_set_cn_boost_db(7, g_cfg.kugou_boost);
         fm::game_feed_set_boost_db(g_cfg.music_boost);
     }
     if (!yt_urls.empty() || has_live_streams) {

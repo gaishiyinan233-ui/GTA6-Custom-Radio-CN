@@ -131,6 +131,9 @@ def discover_keys() -> dict[str, str]:
         "Spotifast / Soloist",
         "Apple Music",
         "TIDAL",
+        "NetEase Cloud Music",
+        "QQ Music",
+        "KuGou Music",
         "Appearance",
         "World",
     ]:

@@ -5,6 +5,7 @@
 #include <map>
 #include <wrl/client.h>
 #include "apple_music.hpp"
+#include "cn_music.hpp"
 #include "spotify_capture.hpp"
 #include "spotify_playback.hpp"
 #include "linux_bridge.hpp"
@@ -57,7 +58,8 @@ enum : LONG { kCmdNext = 1, kCmdPrev = 2, kCmdShuffleOn = 3, kCmdShuffleOff = 4,
               kCmdRepeatOn = 100 };   // kCmdRepeatOn + n: repeat the song n more times (0 = until stopped)
 std::deque<LONG> g_cmds;
 std::atomic<SpotifyPlayback> g_playback{};
-const char* const kName[5] = {"", "Spotify", "Apple Music", "TIDAL", "media app"};
+const char* const kName[8] = {"", "Spotify", "Apple Music", "TIDAL", "media app",
+                              "NetEase Cloud Music", "QQ Music", "KuGou Music"};
 std::atomic<int> g_seek_ms{0};
 
 #define L(...) do { if (g_log) g_log(__VA_ARGS__); } while (0)
@@ -84,14 +86,16 @@ bool is_spotify_app(const std::wstring& aumid)
     return a.find(L"spotify") != std::wstring::npos || a.find(L"spotifast") != std::wstring::npos;
 }
 bool is_tidal_app(const std::wstring& aumid) { return lower(aumid).find(L"tidal") != std::wstring::npos; }   // com.squirrel.TIDAL.TIDAL
-// Any media app (#113): a player that isn't one of the three with a source of their own.
+// Any media app (#113): a player that isn't one of the apps with a source of its own.
 bool is_other_app(const std::wstring& aumid)
 {
-    return !aumid.empty() && !is_spotify_app(aumid) && !is_tidal_app(aumid) && !apple_is_app(aumid);
+    return !aumid.empty() && !is_spotify_app(aumid) && !is_tidal_app(aumid) && !apple_is_app(aumid) &&
+           !cn_is_any_app(aumid);
 }
 bool is_app(int target, const std::wstring& aumid)
 {
     if (target == 4) return is_other_app(aumid);
+    if (cn_is_target(target)) return cn_is_app(target, aumid);
     return target == 1 ? is_spotify_app(aumid) : target == 3 ? is_tidal_app(aumid) : apple_is_app(aumid);
 }
 
@@ -113,6 +117,7 @@ std::vector<std::wstring> mixer_names(const std::wstring& aumid)
     if (is_spotify_app(a)) return {L"spotify.exe", L"spotifast.exe"};
     if (is_tidal_app(a)) return {L"tidalplayer.exe", L"tidal.exe"};   // TIDAL renders its audio in TIDALPlayer.exe
     if (apple_is_app(a)) return apple_mixer_names();
+    if (cn_is_any_app(a)) return cn_mixer_names_for_aumid(a);
     if (a.find(L"msedge") != std::wstring::npos) return {L"msedge.exe"};
     if (a.find(L"firefox") != std::wstring::npos || a.find(L"308046b0af4a39cb") != std::wstring::npos) return {L"firefox.exe"};
     if (a.find(L"opera") != std::wstring::npos) return {L"opera.exe"};
@@ -363,6 +368,18 @@ GlobalSystemMediaTransportControlsSession pick(GlobalSystemMediaTransportControl
         if (auto c = mgr.GetCurrentSession(); c && is_other_app(std::wstring{c.SourceAppUserModelId()})) return c;
         return first;
     }
+    if (cn_is_target(target)) {
+        // Domestic desktop apps (NetEase, QQ Music, KuGou): match only their own desktop client
+        // so browser tabs from other services are never hijacked; prefer an actively playing session.
+        for (auto const& s : mgr.GetSessions()) {
+            const std::wstring id{s.SourceAppUserModelId()};
+            if (!cn_is_app(target, id)) continue;
+            if (!app) app = s;
+            const auto pb = s.GetPlaybackInfo();
+            if (pb && pb.PlaybackStatus() == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing) return s;
+        }
+        return app;
+    }
     if (target < 1 || target > 3) return app;
     for (auto const& s : mgr.GetSessions()) {
         const std::wstring id{s.SourceAppUserModelId()};
@@ -381,6 +398,7 @@ void launch_app(int target)
 {
     if (target == 1) ShellExecuteW(nullptr, L"open", L"spotify:", nullptr, nullptr, SW_SHOWMINNOACTIVE);
     else if (target == 3) ShellExecuteW(nullptr, L"open", L"tidal:", nullptr, nullptr, SW_SHOWMINNOACTIVE);   // protocol registered by the TIDAL desktop app
+    else if (cn_is_target(target)) cn_launch_app(target);
     else apple_launch_app();
 }
 
@@ -893,6 +911,7 @@ void run()
                 if (playing) pos += winrt::clock::now() - tl.LastUpdatedTime();
                 std::wstring title{props.Title()}, artist{props.Artist()};
                 if (target == 2) apple_clean_artist(artist);
+                else if (cn_is_target(target)) cn_clean_metadata(target, title, artist);
                 const int status = (int)pb.PlaybackStatus();
                 const bool song_changed = title + L"\n" + artist != last_key;
                 std::shared_ptr<const std::vector<uint8_t>> art;
@@ -909,10 +928,10 @@ void run()
                 std::lock_guard<std::mutex> lk(g_mu);
                 g_state.target = target;
                 g_state.found = true;
-                // The capturable desktop players: Spotify.exe, Apple Music, and TIDAL (its audio
-                // renders in the child TIDALPlayer.exe, inside the captured process tree).
+                // The capturable desktop players: Spotify, Apple Music, TIDAL, CN desktop apps, and Media app.
                 g_state.desktop_app = (target == 1 && is_spotify_app(aumid)) || (target == 2 && apple_is_app(aumid)) ||
-                                      (target == 3 && is_tidal_app(aumid)) || (target == 4 && !media_exe.empty());
+                                      (target == 3 && is_tidal_app(aumid)) || (target == 4 && !media_exe.empty()) ||
+                                      (cn_is_target(target) && cn_is_app(target, aumid));
                 g_state.exe = media_exe;
                 g_state.playing = playing;
                 g_state.title = narrow(title);
@@ -1073,14 +1092,24 @@ void helper_log(const char* fmt, ...)
 
 } // namespace
 
-namespace { bool g_apps_on = false, g_media_app_on = false; }
+namespace { bool g_apps_on = false, g_cn_apps_on = false, g_media_app_on = false; }
 void spotify_set_available(bool spotify, bool apple, bool tidal)
 {
     {
         std::lock_guard<std::mutex> lk(g_service_mu);
         g_apps_on = spotify || apple || tidal;
-        g_available = g_apps_on || g_media_app_on;
+        g_available = g_apps_on || g_cn_apps_on || g_media_app_on;
         g_capture = g_available;   // all of them are captured through the game (process loopback)
+    }
+    g_service_cv.notify_one();
+}
+void spotify_set_cn_available(bool netease, bool qqmusic, bool kugou)
+{
+    {
+        std::lock_guard<std::mutex> lk(g_service_mu);
+        g_cn_apps_on = netease || qqmusic || kugou;
+        g_available = g_apps_on || g_cn_apps_on || g_media_app_on;
+        g_capture = g_available;
     }
     g_service_cv.notify_one();
 }
@@ -1089,7 +1118,7 @@ void spotify_set_media_app(bool on)
     {
         std::lock_guard<std::mutex> lk(g_service_mu);
         g_media_app_on = on;
-        g_available = g_apps_on || g_media_app_on;
+        g_available = g_apps_on || g_cn_apps_on || g_media_app_on;
         g_capture = g_available;
     }
     g_service_cv.notify_one();
@@ -1144,12 +1173,16 @@ bool streaming_app_installed(int target)
     if (target == 3)
         return protocol_registered(L"tidal") || file_installed(L"LOCALAPPDATA", L"TIDAL\\TIDAL.exe") ||
                store_package_installed(L"WiMPMusic.27241E05630EA");
+    if (cn_is_target(target)) return cn_app_installed(target);
     return false;
 }
 
 void set_app_installed_probe(bool (*probe)(int)) { g_app_installed_probe = probe; }
 
 void spotify_set_tidal_launch(bool launch) { g_selection.tidal_preferences("auto", launch); }
+void spotify_set_netease_launch(bool launch) { g_selection.netease_preferences("app", launch); }
+void spotify_set_qqmusic_launch(bool launch) { g_selection.qqmusic_preferences("app", launch); }
+void spotify_set_kugou_launch(bool launch) { g_selection.kugou_preferences("app", launch); }
 
 void spotify_set_preferences(const std::string& player, bool launch) { g_selection.preferences(player, launch); }
 
@@ -1165,6 +1198,9 @@ void spotify_start(LogFn log, const SpotifyConfig& cfg)
     g_selection.preferences(cfg.player, cfg.launch);
     g_selection.apple_preferences(cfg.apple_player, cfg.apple_launch);
     g_selection.tidal_preferences("auto", cfg.tidal_launch);   // TIDAL: app only (no player choice)
+    g_selection.netease_preferences("app", cfg.netease_launch);
+    g_selection.qqmusic_preferences("app", cfg.qqmusic_launch);
+    g_selection.kugou_preferences("app", cfg.kugou_launch);
     g_stopping = false;
     // Serialize potentially slow OS startup/teardown away from the tick, including rapid
     // off/on edits. Apple can retain its controller while only Spotify capture stops.

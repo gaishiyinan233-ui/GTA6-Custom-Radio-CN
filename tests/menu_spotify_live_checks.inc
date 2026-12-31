@@ -98,6 +98,7 @@ static int check_spotify_live(const fs::path &root) {
     crowded[0]={L"Local Music",""};
     g_engine.start(&logf,std::move(crowded),{},false,35,0);
     g_has_local=true; g_spotify_station=-1; g_apple_station=-1; g_tidal_station=-1;
+    g_netease_station=-1; g_qqmusic_station=-1; g_kugou_station=-1;
     REQUIRE(!can_add_nonlocal_source());
     REQUIRE(save("spotify","0","1").empty() && g_cfg.spotify);
     REQUIRE(g_spotify_station==fm::RadioEngine::kMaxLibraryStations && !can_add_nonlocal_source());
@@ -108,8 +109,28 @@ static int check_spotify_live(const fs::path &root) {
     REQUIRE(save("apple_music","1","0").empty() && g_engine.station_off(g_apple_station));
     REQUIRE(save("spotify","1","0").empty() && g_engine.visible_count()==fm::RadioEngine::kMaxLibraryStations);
     g_tidal_station=-1; // the crowded engine replaced the earlier one
-    // TIDAL has a slot of its own too, so a full library still leaves room for it.
+    // TIDAL and CN music sources each have dedicated slots, so a full library still leaves room for all of them.
     REQUIRE(save("tidal","0","1").empty() && g_cfg.tidal && g_tidal_station==fm::RadioEngine::kMaxLibraryStations+2);
+    REQUIRE(save("netease","1","0").empty() && !g_cfg.netease);
+    REQUIRE(save("netease","0","1").empty() && g_cfg.netease && g_netease_station==fm::RadioEngine::kMaxLibraryStations+3);
+    REQUIRE(save("qqmusic","1","0").empty() && !g_cfg.qqmusic);
+    REQUIRE(save("qqmusic","0","1").empty() && g_cfg.qqmusic && g_qqmusic_station==fm::RadioEngine::kMaxLibraryStations+4);
+    REQUIRE(save("kugou","1","0").empty() && !g_cfg.kugou);
+    REQUIRE(save("kugou","0","1").empty() && g_cfg.kugou && g_kugou_station==fm::RadioEngine::kMaxLibraryStations+5);
+    REQUIRE(save("netease_launch","1","0").empty() && !g_cfg.netease_launch);
+    REQUIRE(save("qqmusic_launch","1","0").empty() && !g_cfg.qqmusic_launch);
+    REQUIRE(save("kugou_launch","1","0").empty() && !g_cfg.kugou_launch);
+    REQUIRE(save("netease_boost","0","3").empty() && g_cfg.netease_boost==3.f);
+    REQUIRE(save("qqmusic_boost","0","-2").empty() && g_cfg.qqmusic_boost==-2.f);
+    REQUIRE(save("kugou_boost","0","4.5").empty() && g_cfg.kugou_boost==4.5f);
+    fm::set_app_installed_probe(apps_missing);
+    REQUIRE(save("netease","1","0").empty());
+    REQUIRE(save("netease","0","1")=="NetEase Cloud Music is not installed, so its source stays hidden." && !g_cfg.netease);
+    REQUIRE(save("qqmusic","1","0").empty());
+    REQUIRE(save("qqmusic","0","1")=="QQ Music is not installed, so its source stays hidden." && !g_cfg.qqmusic);
+    REQUIRE(save("kugou","1","0").empty());
+    REQUIRE(save("kugou","0","1")=="KuGou Music is not installed, so its source stays hidden." && !g_cfg.kugou);
+    fm::set_app_installed_probe(apps_installed);
     fm::SpotifySelection selection;
     selection.preferences("app",false);
     auto a=selection.select(1);
@@ -122,6 +143,15 @@ static int check_spotify_live(const fs::path &root) {
     selection.apple_preferences("window",false);
     auto c=selection.select(2);
     REQUIRE(fm::SpotifySelection::target(c)==2 && fm::SpotifySelection::player(c)=="window" && !fm::SpotifySelection::launch(c));
-    std::cout << "PASS: Spotify, Apple Music and TIDAL toggles, stable slots, fallback, capacity, installed-app gating, and next-selection preferences (offline).\n";
+    selection.netease_preferences("app",true);
+    auto ne=selection.select(5);
+    REQUIRE(fm::SpotifySelection::target(ne)==5 && fm::SpotifySelection::player(ne)=="app" && fm::SpotifySelection::launch(ne));
+    selection.qqmusic_preferences("app",false);
+    auto qq=selection.select(6);
+    REQUIRE(fm::SpotifySelection::target(qq)==6 && fm::SpotifySelection::player(qq)=="app" && !fm::SpotifySelection::launch(qq));
+    selection.kugou_preferences("app",true);
+    auto kg=selection.select(7);
+    REQUIRE(fm::SpotifySelection::target(kg)==7 && fm::SpotifySelection::player(kg)=="app" && fm::SpotifySelection::launch(kg));
+    std::cout << "PASS: Spotify, Apple Music, TIDAL and CN music toggles, stable slots, fallback, capacity, installed-app gating, and next-selection preferences (offline).\n";
     return 0;
 }
